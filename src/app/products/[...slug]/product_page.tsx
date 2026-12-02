@@ -78,21 +78,32 @@ export default function ProductDetailClient({ slug, initialData }: Props) {
             maximumFractionDigits: 2,
         }).format(n);
 
-    // Sticky price: once the price row scrolls out of view, a slim bar with the title and price
-    // stays at the top of the screen (under the desktop menu) until it is back in view.
+    // Sticky price: once the price row has scrolled up behind the menu, a slim bar with the title,
+    // unit price and order total stays just below the sticky menu (top of the screen on phones).
+    // Checked on every scroll and resize, so it never misses a fast or slow scroll.
     const priceRef = useRef<HTMLDivElement>(null)
     const [showStickyPrice, setShowStickyPrice] = useState(false)
     useEffect(() => {
-        const el = priceRef.current
-        if (!el) return
-        const observer = new IntersectionObserver(
-            ([entry]) => setShowStickyPrice(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-            { rootMargin: '-56px 0px 0px 0px' },
-        )
-        observer.observe(el)
-        return () => observer.disconnect()
+        const update = () => {
+            const el = priceRef.current
+            if (!el) return
+            const menuBottom = window.innerWidth >= 1150 ? 48 : 0 // desktop menu is h-12 and sticky
+            setShowStickyPrice(el.getBoundingClientRect().bottom < menuBottom)
+        }
+        update()
+        window.addEventListener('scroll', update, { passive: true })
+        window.addEventListener('resize', update)
+        return () => {
+            window.removeEventListener('scroll', update)
+            window.removeEventListener('resize', update)
+        }
     }, [])
     const hasPrice = p.offer_rate != null
+    const unitPrice = hasPrice ? Number(p.mrp ?? 0) : null
+
+    // Quantity from the product-page slider; drives the order total and Buy Now.
+    const [qty, setQty] = useState(1)
+    const total = unitPrice !== null ? Math.round(unitPrice * qty * 100) / 100 : null
 
 
     return (
@@ -101,14 +112,23 @@ export default function ProductDetailClient({ slug, initialData }: Props) {
             <div
                 aria-hidden={!showStickyPrice}
                 className={`fixed inset-x-0 top-0 min-[1150px]:top-12 z-30 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur-md transition-transform duration-300 ${showStickyPrice ? 'translate-y-0' : '-translate-y-[calc(100%+3rem)]'}`}
+                style={{ visibility: showStickyPrice ? 'visible' : 'hidden', transition: 'transform 300ms, visibility 300ms' }}
             >
                 <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-8">
                     <div className="relative size-10 shrink-0 overflow-hidden rounded-lg border border-stone-100 bg-white">
                         <Image src={thumbImages[0]} alt="" fill sizes="40px" className="object-contain" />
                     </div>
                     <p className="min-w-0 flex-1 truncate text-sm font-medium text-stone-700">{p.title}</p>
-                    {hasPrice ? (
-                        <span className="shrink-0 text-lg font-bold text-stone-900 sm:text-xl">{formatEUR(p.mrp ?? 0)}</span>
+                    {unitPrice !== null && total !== null ? (
+                        <div className="shrink-0 text-right leading-tight sm:flex sm:items-center sm:gap-5">
+                            <p className="text-xs text-stone-500 sm:text-sm">
+                                <span className="font-semibold text-stone-900">{formatEUR(unitPrice)}</span> / bag
+                            </p>
+                            <p className="text-sm sm:rounded-lg sm:bg-primary-50 sm:px-3 sm:py-1.5">
+                                <span className="text-stone-500">{qty.toLocaleString('en-GB')} {qty === 1 ? 'bag' : 'bags'}: </span>
+                                <span className="text-base font-bold text-primary-600 sm:text-lg">{formatEUR(total)}</span>
+                            </p>
+                        </div>
                     ) : (
                         <span className="shrink-0 text-sm font-semibold text-stone-500">Price on request</span>
                     )}
@@ -323,6 +343,9 @@ export default function ProductDetailClient({ slug, initialData }: Props) {
 
                     {/* CTA */}
                     <ProductModals
+                        qty={qty}
+                        onQtyChange={setQty}
+                        unitPrice={unitPrice}
                         product={{
                             id: p.id,
                             title: p.title,

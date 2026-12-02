@@ -18,12 +18,19 @@ interface ProductInfo {
 
 interface ProductModalsProps {
     product: ProductInfo
+    /** Quantity on the product-page slider (owned by the page so the sticky bar can show the total). */
+    qty: number
+    onQtyChange: (qty: number) => void
+    /** Price per bag in EUR, or null when the price is on request. */
+    unitPrice: number | null
 }
 
-export default function ProductModals({ product }: ProductModalsProps) {
+const formatEUR = (n: number) =>
+    new Intl.NumberFormat('en-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+
+export default function ProductModals({ product, qty, onQtyChange, unitPrice }: ProductModalsProps) {
     const [modal, setModal] = useState<'buy' | 'enquire' | null>(null)
-    // Quantity chosen on the product page; Buy Now opens with it.
-    const [qty, setQty] = useState(1)
+    const total = unitPrice !== null ? Math.round(unitPrice * qty * 100) / 100 : null
 
     const openModal = (type: 'buy' | 'enquire') => setModal(type)
     const closeModal = () => setModal(null)
@@ -32,7 +39,24 @@ export default function ProductModals({ product }: ProductModalsProps) {
         <>
             <div className="space-y-2">
                 <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-stone-400">Quantity</p>
-                <QuantitySlider value={qty} onChange={setQty} className="max-w-md" />
+                <QuantitySlider value={qty} onChange={onQtyChange} className="max-w-md" />
+                {/* Order value for the chosen quantity */}
+                <div className="flex max-w-md flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-primary-100 bg-primary-50/60 px-4 py-3">
+                    <span className="text-sm text-stone-600">
+                        Order value
+                        {unitPrice !== null && (
+                            <span className="text-stone-400"> · {qty.toLocaleString('en-GB')} × {formatEUR(unitPrice)}</span>
+                        )}
+                    </span>
+                    {total !== null ? (
+                        <span className="text-xl font-bold text-stone-900">{formatEUR(total)}</span>
+                    ) : (
+                        <span className="text-sm font-semibold text-stone-500">Price on request</span>
+                    )}
+                </div>
+                {total !== null && (
+                    <p className="text-[11px] text-stone-400">Estimate · our team confirms the final price before the order is processed.</p>
+                )}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
