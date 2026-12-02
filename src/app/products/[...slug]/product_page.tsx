@@ -78,9 +78,43 @@ export default function ProductDetailClient({ slug, initialData }: Props) {
             maximumFractionDigits: 2,
         }).format(n);
 
+    // Sticky price: once the price row scrolls out of view, a slim bar with the title and price
+    // stays at the top of the screen (under the desktop menu) until it is back in view.
+    const priceRef = useRef<HTMLDivElement>(null)
+    const [showStickyPrice, setShowStickyPrice] = useState(false)
+    useEffect(() => {
+        const el = priceRef.current
+        if (!el) return
+        const observer = new IntersectionObserver(
+            ([entry]) => setShowStickyPrice(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+            { rootMargin: '-56px 0px 0px 0px' },
+        )
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [])
+    const hasPrice = p.offer_rate != null
+
 
     return (
         <div className="py-6 lg:py-10">
+            {/* Sticky price bar (see priceRef above) */}
+            <div
+                aria-hidden={!showStickyPrice}
+                className={`fixed inset-x-0 top-0 min-[1150px]:top-12 z-30 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur-md transition-transform duration-300 ${showStickyPrice ? 'translate-y-0' : '-translate-y-[calc(100%+3rem)]'}`}
+            >
+                <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-8">
+                    <div className="relative size-10 shrink-0 overflow-hidden rounded-lg border border-stone-100 bg-white">
+                        <Image src={thumbImages[0]} alt="" fill sizes="40px" className="object-contain" />
+                    </div>
+                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-stone-700">{p.title}</p>
+                    {hasPrice ? (
+                        <span className="shrink-0 text-lg font-bold text-stone-900 sm:text-xl">{formatEUR(p.mrp ?? 0)}</span>
+                    ) : (
+                        <span className="shrink-0 text-sm font-semibold text-stone-500">Price on request</span>
+                    )}
+                </div>
+            </div>
+
 
             <nav className="flex items-center gap-1.5 text-[11px] text-stone-400 tracking-wide mb-8 flex-wrap">
                 {breadcrumb.map((crumb, i) => (
@@ -187,7 +221,7 @@ export default function ProductDetailClient({ slug, initialData }: Props) {
                     </span>
 
                     {/* Price row */}
-                    <div className="flex items-baseline gap-3">
+                    <div ref={priceRef} className="flex items-baseline gap-3">
                         {p.offer_rate != null ? (
                             <>
                                 <span className="text-2xl font-semibold text-stone-900">
