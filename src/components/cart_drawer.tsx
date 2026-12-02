@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { ShoppingBag, ShoppingCart, Trash2, X } from 'lucide-react'
 import { cartCount, clearCart, closeCart, removeItem, setItemQty, useCart, type CartItem } from '@/lib/cart_store'
 import QuantityStepper from './quantity_stepper'
+import QuantitySlider from './quantity_slider'
 import OrderRequestModal from './order_request_modal'
 
 type TawkApi = { hideWidget?: () => void; showWidget?: () => void; onLoad?: () => void }
@@ -160,6 +161,12 @@ export default function CartDrawer() {
                                                         Remove
                                                     </button>
                                                 </div>
+                                                <QuantitySlider
+                                                    compact
+                                                    value={item.qty}
+                                                    onChange={(qty) => setItemQty(item.id, qty)}
+                                                    className="pt-1"
+                                                />
                                             </div>
                                         </li>
                                     ))}

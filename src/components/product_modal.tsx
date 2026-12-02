@@ -6,6 +6,7 @@ import { ShoppingCart, MailCheck, X, Minus, Plus, Package, Loader2 } from 'lucid
 import { useMutation } from '@tanstack/react-query';
 import axios, { AxiosError } from 'axios';
 import toast from 'react-hot-toast';
+import QuantitySlider from './quantity_slider'
 
 interface ProductInfo {
     id: number;
@@ -21,12 +22,19 @@ interface ProductModalsProps {
 
 export default function ProductModals({ product }: ProductModalsProps) {
     const [modal, setModal] = useState<'buy' | 'enquire' | null>(null)
+    // Quantity chosen on the product page; Buy Now opens with it.
+    const [qty, setQty] = useState(1)
 
     const openModal = (type: 'buy' | 'enquire') => setModal(type)
     const closeModal = () => setModal(null)
 
     return (
         <>
+            <div className="space-y-2">
+                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-stone-400">Quantity</p>
+                <QuantitySlider value={qty} onChange={setQty} className="max-w-md" />
+            </div>
+
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <button
                     onClick={() => openModal('buy')}
@@ -45,7 +53,7 @@ export default function ProductModals({ product }: ProductModalsProps) {
             </div>
 
             {modal === 'buy' && (
-                <BuyNowModal product={product} onClose={closeModal} />
+                <BuyNowModal product={product} initialQty={qty} onClose={closeModal} />
             )}
             {modal === 'enquire' && (
                 <EnquireModal product={product} onClose={closeModal} />
@@ -177,9 +185,9 @@ export function getApiError(err: unknown): string {
 }
 
 // Buy Now Modal
-export function BuyNowModal({ product, onClose }: { product: ProductInfo; onClose: () => void }) {
+export function BuyNowModal({ product, onClose, initialQty = 1 }: { product: ProductInfo; onClose: () => void; initialQty?: number }) {
     const [submitted, setSubmitted] = useState(false)
-    const [qty, setQty] = useState(1)
+    const [qty, setQty] = useState(initialQty)
     const [form, setForm] = useState({ name: '', email: '', contact: '', note: '' })
     const [errors, setErrors] = useState<Record<string, string>>({})
 
